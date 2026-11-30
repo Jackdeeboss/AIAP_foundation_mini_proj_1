@@ -5,3 +5,5 @@ matplotlib
 seaborn
 ipykernel
 statsmodels==0.15.0
+pyyaml
+joblib
