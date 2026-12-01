@@ -5,6 +5,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.impute import SimpleImputer
 
 
 
@@ -225,10 +226,12 @@ def build_preprocessor(
     binary_features = binary_features or []
 
     numerical_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
         ("scaler", StandardScaler())
     ])
 
     categorical_pipeline = Pipeline([
+        ("imputer", SimpleImputer(strategy="constant", fill_value="Unknown")),
         ("encoder", OneHotEncoder(
             handle_unknown="ignore",
             sparse_output=False

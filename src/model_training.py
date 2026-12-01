@@ -102,6 +102,20 @@ def train_model(
 
     return pipeline
 
+def get_baseline_models(model_config: dict) -> dict[str, BaseEstimator]:
+    """Construct fresh regression estimators from a frozen configuration."""
+    from sklearn.tree import DecisionTreeRegressor
+    from xgboost import XGBRegressor
 
-
-
+    classes = {
+        "linear": LinearRegression,
+        "ridge": Ridge,
+        "lasso": Lasso,
+        "decision_tree": DecisionTreeRegressor,
+        "random_forest": RandomForestRegressor,
+        "xgboost": XGBRegressor,
+    }
+    unknown = set(model_config) - set(classes)
+    if unknown:
+        raise ValueError(f"Unknown model names: {sorted(unknown)}")
+    return {name: classes[name](**params) for name, params in model_config.items()}
