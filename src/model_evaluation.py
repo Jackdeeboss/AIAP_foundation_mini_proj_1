@@ -22,6 +22,32 @@ def regression_metrics(y, predicted) -> dict[str, float]:
     }
 
 
+def log_regression_metrics(y, predicted) -> dict[str, float]:
+    """Evaluate log1p shares without silently clipping negative predictions.
+
+    Raw-target models may predict negative counts. Report their frequency,
+    and mark log metrics undefined if any prediction is outside log1p's
+    mathematical domain (<= -1). Predictions between -1 and 0 are
+    mathematically valid but still invalid counts.
+    """
+    actual = np.asarray(y, dtype=float)
+    pred = np.asarray(predicted, dtype=float)
+    if not np.isfinite(actual).all() or (actual < 0).any():
+        raise ValueError("Log evaluation requires finite nonnegative targets.")
+    invalid = (~np.isfinite(pred)) | (pred <= -1)
+    result = {
+        "negative_prediction_rate": float(np.mean(pred < 0)),
+        "log_invalid_rate": float(np.mean(invalid)),
+        "log_rmse": float("nan"),
+        "log_r2": float("nan"),
+    }
+    if not invalid.any():
+        z, zhat = np.log1p(actual), np.log1p(pred)
+        result["log_rmse"] = float(np.sqrt(mean_squared_error(z, zhat)))
+        result["log_r2"] = float(r2_score(z, zhat))
+    return result
+
+
 def cross_validate_model(
     pipeline: Pipeline,
     X_train: pd.DataFrame,
@@ -29,6 +55,7 @@ def cross_validate_model(
     n_splits: int = 5,
     random_state: int = 42,
     shuffle: bool = True,
+    include_log_metrics: bool = False,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return fold metrics and one out-of-fold prediction per training row.
 
@@ -65,7 +92,10 @@ def cross_validate_model(
         for prefix, actual, pred in (
             ("train", y_fit, train_pred), ("val", y_val, val_pred)
         ):
-            row.update({f"{prefix}_{k}": v for k, v in regression_metrics(actual, pred).items()})
+            metrics = regression_metrics(actual, pred)
+            if include_log_metrics:
+                metrics.update(log_regression_metrics(actual, pred))
+            row.update({f"{prefix}_{k}": v for k, v in metrics.items()})
         folds.append(row)
         predictions.append(pd.DataFrame({
             "row_index": X_val.index,
@@ -87,6 +117,14 @@ def summarise_cv_results(fold_results: pd.DataFrame) -> dict[str, float]:
     ):
         summary[f"{metric}_mean"] = float(fold_results[metric].mean())
         summary[f"{metric}_std"] = float(fold_results[metric].std(ddof=1))
+    for prefix in ("train", "val"):
+        for suffix in ("log_rmse", "log_r2", "negative_prediction_rate", "log_invalid_rate"):
+            metric = f"{prefix}_{suffix}"
+            if metric in fold_results:
+                values = fold_results[metric]
+                # Do not average only the folds with valid logarithms.
+                summary[f"{metric}_mean"] = float(values.mean(skipna=False))
+                summary[f"{metric}_std"] = float(values.std(ddof=1, skipna=False))
     summary["rmse_generalisation_gap"] = summary["val_rmse_mean"] - summary["train_rmse_mean"]
     return summary
 

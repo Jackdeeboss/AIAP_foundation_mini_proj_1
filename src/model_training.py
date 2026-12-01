@@ -119,3 +119,11 @@ def get_baseline_models(model_config: dict) -> dict[str, BaseEstimator]:
     if unknown:
         raise ValueError(f"Unknown model names: {sorted(unknown)}")
     return {name: classes[name](**params) for name, params in model_config.items()}
+
+
+def get_dummy_models() -> dict[str, BaseEstimator]:
+    """Raw-target constant references; fit independently within each fold."""
+    return {
+        "dummy_mean": DummyRegressor(strategy="mean"),
+        "dummy_median": DummyRegressor(strategy="median"),
+    }
