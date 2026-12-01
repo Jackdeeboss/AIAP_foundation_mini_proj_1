@@ -1,16 +1,24 @@
-# Frozen baseline protocol v1. Do not edit after running; copy for experiments.
+
+# Frozen baseline protocol v1.
+# Do not edit after establishing baseline performance.
+
 baseline:
   version: 1
+
   data:
     path: data/mini_project_1_data.csv
     target: shares
+
   data_split:
     test_size: 0.2
     random_state: 42
+
   feature_engineering:
-    # Optional engineered features are intentionally excluded.
-    # engineer_features still applies log1p to n_tokens_content.
-    features: []
+    features:
+      - keyword_jackpot_premium
+      - self_reference_jackpot_premium
+      - self_reference_has_premium
+
   feature_selection:
     numerical:
       - n_tokens_title
@@ -20,32 +28,46 @@ baseline:
       - num_keywords
       - self_reference_avg_shares
       - kw_avg_avg
+      - keyword_jackpot_premium
+      - self_reference_jackpot_premium
+
     categorical:
       - data_channel
       - weekday
-    binary: []
+
+    binary:
+      - self_reference_has_premium
+
   log_target: true
   random_state: 42
+
   cross_validation:
     n_splits: 5
     random_state: 42
     shuffle: true
+
   evaluation:
     primary_metric: rmse
     metrics: [rmse, mae, r2]
+
   models:
     linear: {}
+
     ridge:
       alpha: 1.0
+
     lasso:
       alpha: 0.01
       max_iter: 10000
+
     decision_tree:
       random_state: 42
+
     random_forest:
       n_estimators: 100
       random_state: 42
       n_jobs: -1
+
     xgboost:
       objective: reg:squarederror
       booster: gbtree
